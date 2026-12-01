@@ -34,6 +34,11 @@ export interface AcpAgentSpec {
   env?: Record<string, string>;
   /** capability overrides discovered at spike time */
   capabilities?: Partial<AgentCapabilityFlags>;
+  /** refinements applied to the per-session capability flags only —
+   *  for agents whose initialize handshake provably supports flags the
+   *  conservative provider-level defaults force off (e.g. modeSelection,
+   *  imageInput). Provider-level `capabilities` stays conservative. */
+  sessionCapabilities?: Partial<AgentCapabilityFlags>;
   /** version probe args; default ["--version"] */
   versionArgs?: string[];
 }
@@ -42,6 +47,8 @@ export interface AcpAgentSpec {
 export const ACP_KNOWN_AGENTS: Record<string, { command: string; args: string[]; displayName: string }> = {
   opencode: { command: "opencode", args: ["acp"], displayName: "OpenCode" },
   gemini: { command: "gemini", args: ["--acp"], displayName: "Gemini CLI" },
+  devin: { command: "devin", args: ["acp"], displayName: "Devin" },
+  droid: { command: "droid", args: ["exec", "-o", "acp"], displayName: "Droid" },
 };
 
 export class AcpAgentProvider implements AgentProvider {
@@ -50,7 +57,7 @@ export class AcpAgentProvider implements AgentProvider {
   readonly capabilities: AgentCapabilityFlags;
 
   private readonly spec: { command: string; args: string[] } &
-    Pick<AcpAgentSpec, "env" | "versionArgs">;
+    Pick<AcpAgentSpec, "env" | "versionArgs" | "sessionCapabilities">;
   private sessionCounter = 0;
 
   constructor(spec: AcpAgentSpec) {
@@ -62,6 +69,7 @@ export class AcpAgentProvider implements AgentProvider {
       args: spec.args ?? known?.args ?? [],
       ...(spec.env ? { env: spec.env } : {}),
       ...(spec.versionArgs ? { versionArgs: spec.versionArgs } : {}),
+      ...(spec.sessionCapabilities ? { sessionCapabilities: spec.sessionCapabilities } : {}),
     };
     this.capabilities = {
       ...ACP_BASE_CAPABILITIES,
@@ -123,7 +131,7 @@ export class AcpAgentProvider implements AgentProvider {
         : undefined;
     return new AcpAgentSession(
       this.id,
-      this.capabilities,
+      { ...this.capabilities, ...(this.spec.sessionCapabilities ?? {}) },
       config,
       { ...ctx, ...(mergedEnv ? { env: mergedEnv } : {}) },
       sessionKey,

@@ -60,6 +60,8 @@ function writeConfig(mode: string, logFile: string): Promise<void> {
     providers: {
       codex: { enabled: false },
       claude: { enabled: false },
+      devin: { enabled: false },
+      droid: { enabled: false },
       acp: {
         fakeacp: {
           enabled: true,

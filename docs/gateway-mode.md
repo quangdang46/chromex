@@ -36,6 +36,12 @@ Registered per `gateway.json` → `providers`:
 
 - `codex` — enabled by default; uses the Codex app-server.
 - `claude` — disabled by default; set `providers.claude.enabled: true`.
+- `devin` — enabled by default; spawns `devin acp` (Devin CLI's ACP
+  server). Catalog comes from `devin models list --format json`;
+  override the binary with `providers.devin.command`.
+- `droid` — enabled by default; spawns `droid exec -o acp` (Factory
+  Droid's ACP mode). Models/modes arrive per-session via ACP
+  configOptions; override the binary with `providers.droid.command`.
 - `providers.acp.<id>` — generic ACP agents (e.g. `opencode`,
   `gemini`), each with `command`, `args`, `env`, and `enabled`.
   See `docs/adr/acp-provider.md`.

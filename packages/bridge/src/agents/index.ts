@@ -8,3 +8,5 @@ export * from "./providers/acp/client.js";
 export * from "./providers/acp/mapper.js";
 export * from "./providers/acp/session.js";
 export * from "./providers/acp/provider.js";
+export * from "./providers/devin/provider.js";
+export * from "./providers/droid/provider.js";

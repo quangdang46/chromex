@@ -76,6 +76,8 @@ import { APPROVAL_POST_TERMINAL_MS, ARTIFACT_TTL_MS } from "../store/retention.j
 import type { GatewayDb } from "../store/db.js";
 import { CODEX_CAPABILITIES } from "../agents/providers/codex/session.js";
 import { CLAUDE_CAPABILITIES as CLAUDE_SESSION_CAPABILITIES } from "../agents/providers/claude/session.js";
+import { DEVIN_CAPABILITIES } from "../agents/providers/devin/provider.js";
+import { DROID_CAPABILITIES } from "../agents/providers/droid/provider.js";
 import { CodexAgentProvider } from "../agents/providers/codex/provider.js";
 import { InMemoryBridgeSecrets } from "../secrets.js";
 import { ProviderRegistry } from "../agents/registry.js";
@@ -187,6 +189,8 @@ export async function startGateway(options: GatewayOptions = {}): Promise<Runnin
     const providerConfigs: Record<string, GatewayConfig["providers"]["codex"]> = {
       codex: config.providers.codex,
       claude: config.providers.claude,
+      devin: config.providers.devin,
+      droid: config.providers.droid,
       ...config.providers.acp,
     };
     const registry = new ProviderRegistry(providerConfigs, {
@@ -234,9 +238,31 @@ export async function startGateway(options: GatewayOptions = {}): Promise<Runnin
           ),
       );
     }
+    if (config.providers.devin.enabled) {
+      const { DevinAgentProvider } = await import("../agents/providers/devin/provider.js");
+      await registry.register(
+        "devin",
+        async () =>
+          new DevinAgentProvider(
+            config.providers.devin.command ? { command: config.providers.devin.command } : {},
+          ),
+      );
+    }
+    if (config.providers.droid.enabled) {
+      const { DroidAgentProvider } = await import("../agents/providers/droid/provider.js");
+      await registry.register(
+        "droid",
+        async () =>
+          new DroidAgentProvider(
+            config.providers.droid.command ? { command: config.providers.droid.command } : {},
+          ),
+      );
+    }
     // Phase 4: ACP agents — one adapter, data-driven entries (P4-00/01/02)
     for (const [acpId, acpCfg] of Object.entries(config.providers.acp)) {
-      if (!acpCfg.enabled) continue;
+      // built-ins win: an acp.<id> entry colliding with a registered
+      // provider id (codex/claude/devin/droid) must not silently replace it.
+      if (!acpCfg.enabled || registry.has(acpId)) continue;
       const { AcpAgentProvider } = await import("../agents/providers/acp/provider.js");
       await registry.register(
         acpId,
@@ -335,6 +361,16 @@ export async function startGateway(options: GatewayOptions = {}): Promise<Runnin
         id: "claude",
         available: config.providers.claude.enabled,
         capabilities: CLAUDE_SESSION_CAPABILITIES,
+      },
+      {
+        id: "devin",
+        available: config.providers.devin.enabled,
+        capabilities: DEVIN_CAPABILITIES,
+      },
+      {
+        id: "droid",
+        available: config.providers.droid.enabled,
+        capabilities: DROID_CAPABILITIES,
       },
     ];
 
@@ -1730,6 +1766,8 @@ async function handleGatewayRequest(
           providers: {
             codex: redact(cfg.providers.codex),
             claude: redact(cfg.providers.claude),
+            devin: redact(cfg.providers.devin),
+            droid: redact(cfg.providers.droid),
             acp: acpRedacted,
           },
         },

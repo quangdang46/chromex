@@ -54,6 +54,10 @@ export interface GatewayConfig {
   providers: {
     codex: GatewayProviderConfig;
     claude: GatewayProviderConfig;
+    /** Devin CLI (`devin acp`) — first-class ACP provider */
+    devin: GatewayProviderConfig;
+    /** Factory Droid CLI (`droid exec -o acp`) — first-class ACP provider */
+    droid: GatewayProviderConfig;
     /** ACP agents keyed by provider id ("opencode", "gemini", …) */
     acp: Record<string, GatewayAcpProviderConfig>;
   };
@@ -125,6 +129,22 @@ export const DEFAULT_GATEWAY_CONFIG: GatewayConfig = {
     acp: {},
     claude: {
       enabled: false,
+      command: null,
+      env: {},
+      models: null,
+      additionalModels: null,
+      defaultModel: null,
+    },
+    devin: {
+      enabled: true,
+      command: null,
+      env: {},
+      models: null,
+      additionalModels: null,
+      defaultModel: null,
+    },
+    droid: {
+      enabled: true,
       command: null,
       env: {},
       models: null,
@@ -312,6 +332,8 @@ function resolveGatewayConfigStrict(raw: unknown): GatewayConfig {
     providers: {
       codex: providerConfig(p.codex, base.providers.codex),
       claude: providerConfig(p.claude, base.providers.claude),
+      devin: providerConfig(p.devin, base.providers.devin),
+      droid: providerConfig(p.droid, base.providers.droid),
       acp: Object.fromEntries(
         Object.entries(isRecord(p.acp) ? p.acp : {}).map(([id, cfg]) => [
           id,

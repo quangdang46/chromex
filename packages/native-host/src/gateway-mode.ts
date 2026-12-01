@@ -154,10 +154,9 @@ export class GatewayModeRelay {
   }
 
   async #connectGateway(): Promise<GatewayConnection> {
-    nmDebug("connectGateway: reading token");
-    this.#token = await readGatewayToken(this.#opts.dataDir);
-    nmDebug("connectGateway: resolving browserInstanceId");
-    this.#browserInstanceId = await resolveBrowserInstanceId({ dataDir: this.#opts.dataDir });
+    // ensureGateway FIRST: on a cold install no gateway/token exists yet —
+    // reading auth/token before spawning dead-ends every first connect
+    // behind proto.auth_failed and the gateway never gets a chance to boot.
     nmDebug("connectGateway: ensureGateway");
     const conn = await ensureGateway(this.#opts.dataDir, {
       ...(this.#opts.gatewayBin !== undefined ? { gatewayBin: this.#opts.gatewayBin } : {}),
@@ -166,6 +165,10 @@ export class GatewayModeRelay {
         : {}),
       ...(this.#opts.log ? { log: this.#opts.log } : {}),
     });
+    nmDebug("connectGateway: reading token");
+    this.#token = await readGatewayToken(this.#opts.dataDir);
+    nmDebug("connectGateway: resolving browserInstanceId");
+    this.#browserInstanceId = await resolveBrowserInstanceId({ dataDir: this.#opts.dataDir });
     conn.onEvent((env) => this.#writeEnvelope(env));
     conn.onClose(() => this.#onGatewayConnClosed(conn));
     this.#conn = conn;

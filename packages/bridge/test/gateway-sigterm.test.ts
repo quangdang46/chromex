@@ -55,6 +55,8 @@ function writeConfig(opts: { acp?: boolean } = {}): Promise<void> {
     providers: {
       codex: { enabled: false },
       claude: { enabled: false },
+      devin: { enabled: false },
+      droid: { enabled: false },
       ...(opts.acp
         ? {
             acp: {

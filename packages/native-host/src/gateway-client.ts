@@ -18,6 +18,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import type { Envelope, HelloResponse, HelloRequest, ProtocolError } from "@codex-sidepanel/shared";
@@ -420,7 +421,9 @@ function resolveGatewayBin(override?: string | null): string | null {
   const configured = process.env.GATEWAY_ENTRY?.trim();
   if (configured) return configured;
   // sibling package layout: native-host/dist → bridge/dist/gateway/bin.js
-  const here = path.dirname(new URL(import.meta.url).pathname);
+  // fileURLToPath (not .pathname) — pathname keeps a leading slash and
+  // percent-encoding on Windows, producing "C:\C:\..." spawn paths.
+  const here = path.dirname(fileURLToPath(import.meta.url));
   return path.resolve(here, "../../bridge/dist/gateway/bin.js");
 }
 
