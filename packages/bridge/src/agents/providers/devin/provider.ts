@@ -103,6 +103,10 @@ export class DevinAgentProvider implements AgentProvider {
         modelSelection: true,
         imageInput: true,
       },
+      // devin's ACP `model` configOption only accepts the two built-in
+      // swe-* ids; the real account catalog (devin models list) is
+      // selected via `devin acp --model <uid>` at spawn instead.
+      sessionArgs: (config) => (config.model ? ["--model", config.model] : []),
     });
     this.capabilities = { ...DEVIN_CAPABILITIES };
   }

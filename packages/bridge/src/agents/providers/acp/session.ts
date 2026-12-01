@@ -226,13 +226,19 @@ export class AcpAgentSession implements AgentSession {
     if (!sessionId) return;
     for (const opt of options) {
       const id = String(opt.id ?? "");
-      if (id === "model" && this.config.model) {
-        await this.#setConfigOption("model", this.config.model);
-      } else if ((opt.category === "mode" || id === "mode") && this.config.modeId) {
-        await this.client.request("session/set_mode", {
-          sessionId,
-          modeId: this.config.modeId,
-        }).catch(() => this.#setConfigOption(id, this.config.modeId!));
+      try {
+        if (id === "model" && this.config.model) {
+          await this.#setConfigOption("model", this.config.model);
+        } else if ((opt.category === "mode" || id === "mode") && this.config.modeId) {
+          await this.client.request("session/set_mode", {
+            sessionId,
+            modeId: this.config.modeId,
+          }).catch(() => this.#setConfigOption(id, this.config.modeId!));
+        }
+      } catch {
+        // a rejected option value (e.g. a catalog model the agent's
+        // configOption doesn't accept) must not kill the session —
+        // the agent keeps its current/default setting.
       }
     }
   }
@@ -256,7 +262,22 @@ export class AcpAgentSession implements AgentSession {
   }
 
   async #runTurn(input: TurnInput): Promise<void> {
-    const client = await this.#ensureStarted();
+    let client: AcpClient;
+    try {
+      client = await this.#ensureStarted();
+    } catch (error) {
+      // startup failure (spawn/initialize/session/new/config apply)
+      // must still terminate the turn — otherwise the gateway turn
+      // hangs forever with zero events.
+      this.mapper.bindTurn(input.gatewayTurnId);
+      this.mapper.finishTurn(
+        undefined,
+        true,
+        error instanceof Error ? error.message : String(error),
+      );
+      this.mapper.unbindTurn();
+      return;
+    }
     const sessionId = this.mapper.info.sessionId;
     if (!sessionId) {
       this.mapper.bindTurn(input.gatewayTurnId);

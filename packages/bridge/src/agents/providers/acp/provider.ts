@@ -41,6 +41,10 @@ export interface AcpAgentSpec {
   sessionCapabilities?: Partial<AgentCapabilityFlags>;
   /** version probe args; default ["--version"] */
   versionArgs?: string[];
+  /** extra spawn args derived from the session config — appended after
+   *  `args` for agents that take per-session settings as CLI flags
+   *  rather than ACP configOptions (e.g. `devin acp --model <id>`). */
+  sessionArgs?: (config: AgentSessionConfig) => string[];
 }
 
 /** Known ACP agents — defaults only; config overrides win. */
@@ -56,7 +60,7 @@ export class AcpAgentProvider implements AgentProvider {
   readonly displayName: string;
   readonly capabilities: AgentCapabilityFlags;
 
-  private readonly spec: { command: string; args: string[] } &
+  private readonly spec: { command: string; args: string[]; sessionArgs?: AcpAgentSpec["sessionArgs"] } &
     Pick<AcpAgentSpec, "env" | "versionArgs" | "sessionCapabilities">;
   private sessionCounter = 0;
 
@@ -70,6 +74,7 @@ export class AcpAgentProvider implements AgentProvider {
       ...(spec.env ? { env: spec.env } : {}),
       ...(spec.versionArgs ? { versionArgs: spec.versionArgs } : {}),
       ...(spec.sessionCapabilities ? { sessionCapabilities: spec.sessionCapabilities } : {}),
+      ...(spec.sessionArgs ? { sessionArgs: spec.sessionArgs } : {}),
     };
     this.capabilities = {
       ...ACP_BASE_CAPABILITIES,
@@ -135,7 +140,10 @@ export class AcpAgentProvider implements AgentProvider {
       config,
       { ...ctx, ...(mergedEnv ? { env: mergedEnv } : {}) },
       sessionKey,
-      { command: this.spec.command, args: this.spec.args },
+      {
+        command: this.spec.command,
+        args: [...this.spec.args, ...(this.spec.sessionArgs?.(config) ?? [])],
+      },
     );
   }
 
